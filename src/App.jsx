@@ -358,8 +358,11 @@ export default function App(){
   const [stars,setStars]=useState(()=>cached?mx(cached.stars,pend().stars):S10());
   const [atts,setAtts]=useState(()=>cached?loadA(cached.id):{}),[res,setRes]=useState(null);
  const [cur,setCur]=useState(0),[ph,setPh]=useState(-1),[run,setRun]=useState(0),[adm,setAdm]=useState(false);
+  const [homeTab,setHomeTab]=useState("home");
+  const [splashDone,setSplashDone]=useState(false);
+  useEffect(()=>{const timer=setTimeout(()=>setSplashDone(true),3000);return()=>clearTimeout(timer)},[]);
   const out=()=>{try{localStorage.removeItem("dm26t");localStorage.removeItem("dm26u");localStorage.removeItem("dm26p")}catch(e){}setTk(null);setUser(null);setDone(0);setStars(S10());setAtts({});setRes(null);setPh(-1);setAdm(false)};
-  const enter=r=>{try{localStorage.setItem("dm26t",r.token);localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}setTk(r.token);setUser(r.user);setDone(Math.min(10,Number(r.user.done)||0));setStars(S10(r.user.stars));setAtts(loadA(r.user.id));setRes(null);setPh(-1);setReady(true)};
+  const enter=r=>{try{localStorage.setItem("dm26t",r.token);localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}setTk(r.token);setUser(r.user);setDone(Math.min(10,Number(r.user.done)||0));setStars(S10(r.user.stars));setAtts(loadA(r.user.id));setRes(null);setPh(-1);setHomeTab("home");setReady(true)};
   useEffect(()=>{if(!tk)return;
     api("/api/me",{},tk).then(r=>{setUser(r.user);setDone(Math.min(10,Math.max(Number(r.user.done)||0,pend().done)));setStars(mx(r.user.stars,pend().stars));try{localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}}).catch(e=>{if(e.status===401)out()}).finally(()=>setReady(true))},[]);
   const sync=()=>{const p=pend();if((p.done||p.stars.some(Boolean))&&tk)api("/api/progress",{method:"PUT",body:{done:p.done,stars:p.stars}},tk).then(()=>{try{localStorage.removeItem("dm26p")}catch(e){}}).catch(()=>{})};
@@ -369,7 +372,7 @@ export default function App(){
   const setAtt=(s,v)=>setAtts(o=>{const n={...o,[s]:v};try{localStorage.setItem(AK(user.id),JSON.stringify(n))}catch(e){}return n});
   const patchAtt=(sIdx,fn)=>setAtts(o=>{const a=o[sIdx]||fresh(),n={...o,[sIdx]:{...a,...fn(a)}};try{localStorage.setItem(AK(user.id),JSON.stringify(n))}catch(e){}return n});
   const go=(i,p)=>{setCur(i);setPh(p);setRes(null);setRun(r=>r+1);scrollTo(0,0)};
-  const home=()=>{setRes(null);setPh(-1)};
+  const home=()=>{setRes(null);setPh(-1);setHomeTab("home")};
   const pass=st=>{const nd=Math.min(10,done===cur?cur+1:done),ns=stars.map((x,i)=>i===cur?Math.max(x,st):x);setDone(nd);setStars(ns);
     try{localStorage.setItem("dm26p",JSON.stringify({done:nd,stars:ns}))}catch(e){}sync()};
   // Score and progression follow the client five-activity, 50-point lesson mechanics.
@@ -384,29 +387,58 @@ export default function App(){
     setRes({total,pct,ok,stars:st,first:done===cur,last:cur===9});
     if(ok)pass(st);else setAtt(cur,fresh());
   };
+    if(!splashDone)return <main id="app" className="splash-screen">
+      <div className="splash-content"><img src={B+"logo.jpg"} alt="DhaLiGent Mind logo"/><p>Think. Understand. Achieve.</p><span className="splash-loader" aria-label="Loading"/></div>
+    </main>;
     if(!ready)return <main id="app"><p className="m">Loading...</p></main>;
     if(!user)return <Login onAuth={enter}/>;
     if(adm)return <Admin tk={tk} me={user.id} back={()=>setAdm(false)}/>;
 
   if(ph<0)return <main id="app">
     <nav className="bar"><img src={B+"bulb.png"} alt=""/><span className="brand">DhaLiGent Mind<sup>2026</sup></span><Net/><Inst/><Fs/></nav>
-    <div className="home">
-      <aside className="side">
-        <img className="logo" src={B+"logo.jpg"} alt="DhaLiGent Mind: Think, Understand, Achieve"/>
-        <div className="hi"><h1>Hi, {user.name.split(" ")[0]}!</h1><button className="sec" onClick={out}>Log out</button></div>
-        <p className="m">Grade 8: Plant Transport</p>
-        {user.role==="admin"&&<button className="pri" onClick={()=>setAdm(true)}>Teacher Dashboard</button>}
-        <div className="prog"><div><b>{done} of 10 lessons complete</b><div className="track"><i style={{width:(done/10*100)+"%"}}/></div>
-          <p className="m">{done>=10?"You finished all lessons. Great job!":"Testing mode: all 10 lessons are open. Your completion progress is still tracked separately."}</p></div><Plant n={done}/></div>
-      </aside>
-      <section><section className="student-profile card"><div className="profile-avatar" aria-hidden="true">{(user.name||"S").trim().charAt(0).toUpperCase()}</div><div><p className="client-kicker">STUDENT PROFILE</p><h2>{user.name}</h2><p className="m">Username: @{user.username}</p><p className="m">Lessons completed: {done}/10 · Stars earned: {stars.reduce((a,b)=>a+b,0)}</p></div></section><section className="card"><h2>📖 Reading tracker</h2><p className="m">Missed words will be marked red and repeated words yellow during read-aloud activities. Your word list will appear here after lesson reading materials are added.</p><div className="row"><span className="lg miss">Red · Missed words</span><span className="lg rep">Yellow · Repeated words</span></div><p className="m">No reading records yet.</p></section><AssignedQuizzes tk={tk}/><h2>Lessons</h2>
+    <div className="home-shell">
+      {homeTab!=="home"&&<button className="home-back" onClick={()=>setHomeTab("home")}>‹ Home</button>}
+      {homeTab==="home"&&<>
+        <header className="home-welcome">
+          <img className="home-logo" src={B+"logo.jpg"} alt="DhaLiGent Mind"/>
+          <h1>Welcome, {user.name.split(" ")[0]}!</h1>
+          <p>Grade 8 · Plant Transport</p>
+          <div className="home-progress"><b>{done} of 10 lessons completed</b><div className="track"><i style={{width:(done/10*100)+"%"}}/></div></div>
+        </header>
+        <section className="home-menu-grid" aria-label="Main menu">
+          <button className="home-menu-card" onClick={()=>setHomeTab("lessons")}><span>📚</span><b>Lessons</b><small>Explore all 10 lessons</small></button>
+          <button className="home-menu-card" onClick={()=>setHomeTab("profile")}><span>👤</span><b>{user.role==="admin"?"Teacher Profile":"Student Profile"}</b><small>View account information</small></button>
+          <button className="home-menu-card" onClick={()=>setHomeTab("settings")}><span>⚙️</span><b>Settings</b><small>App preferences</small></button>
+          <button className="home-menu-card" onClick={()=>setHomeTab("menu")}><span>☰</span><b>Menu</b><small>More actions</small></button>
+        </section>
+      </>}
+      {homeTab==="lessons"&&<section className="home-panel">
+        <div className="home-panel-heading"><div><p className="client-kicker">LEARNING MODULES</p><h1>Lessons</h1><p className="m">Choose any lesson from 1 to 10.</p></div><span className="home-panel-icon">📚</span></div>
+        <div className="prog"><div><b>{done} of 10 lessons complete</b><div className="track"><i style={{width:(done/10*100)+"%"}}/></div><p className="m">All lessons are open for testing.</p></div><Plant n={done}/></div>
         <ol className="ls">{D.map((d,i)=><li key={i}><button className={i===done?"now":""} onClick={()=>go(i,Math.min((atts[i]||fresh()).u,4))}>
-          <span className="n">{i+1}</span><span><b>{d.t}</b><br/><span className="m">{d.s.p} {d.s.n}</span>{stars[i]>0&&<span className="stars" aria-label={stars[i]+" stars"}> {"★".repeat(stars[i])}</span>}</span>
-          {i<done?<span className="chk">✓</span>:i===done?<span className="tag">{i?"Continue":"Start"}</span>:<span className="tag">🔓 Open for testing</span>}</button></li>)}</ol>
-      </section>
+          <span className="n">{i+1}</span><span><b>{d.t}</b>{stars[i]>0&&<span className="stars" aria-label={stars[i]+" stars"}> {"★".repeat(stars[i])}</span>}</span>
+          {i<done?<span className="chk">✓</span>:i===done?<span className="tag">Continue</span>:<span className="tag">🔓 Open</span>}</button></li>)}</ol>
+      </section>}
+      {homeTab==="profile"&&<section className="home-panel">
+        <div className="home-panel-heading"><div><p className="client-kicker">ACCOUNT</p><h1>{user.role==="admin"?"Teacher Profile":"Student Profile"}</h1></div><span className="home-panel-icon">👤</span></div>
+        <div className="profile-card"><div className="profile-avatar">{(user.name||"U").trim().charAt(0).toUpperCase()}</div><div><h2>{user.name}</h2><p className="m">@{user.username}</p><span className="profile-role">{user.role==="admin"?"Teacher / Administrator":"Student"}</span></div></div>
+        <div className="profile-stats"><div><b>{done}/10</b><small>Lessons completed</small></div><div><b>{stars.reduce((a,b)=>a+b,0)}</b><small>Stars earned</small></div></div>
+      </section>}
+      {homeTab==="settings"&&<section className="home-panel">
+        <div className="home-panel-heading"><div><p className="client-kicker">PREFERENCES</p><h1>Settings</h1><p className="m">Application information and account preferences.</p></div><span className="home-panel-icon">⚙️</span></div>
+        <div className="settings-row"><span><b>Application</b><small>DhaLiGent Mind</small></span><span>2026</span></div>
+        <div className="settings-row"><span><b>Course</b><small>Grade 8 · Plant Transport</small></span><span>10 lessons</span></div>
+        <div className="settings-row"><span><b>Account type</b><small>{user.role==="admin"?"Teacher / Administrator":"Student"}</small></span></div>
+      </section>}
+      {homeTab==="menu"&&<section className="home-panel">
+        <div className="home-panel-heading"><div><p className="client-kicker">NAVIGATION</p><h1>Menu</h1><p className="m">More options for your account.</p></div><span className="home-panel-icon">☰</span></div>
+        {user.role==="admin"&&<button className="menu-action" onClick={()=>setAdm(true)}>🛠️ Teacher Dashboard <span>›</span></button>}
+        <button className="menu-action" onClick={()=>setHomeTab("profile")}>👤 View Profile <span>›</span></button>
+        <button className="menu-action" onClick={()=>setHomeTab("settings")}>⚙️ Settings <span>›</span></button>
+        <button className="menu-action logout-action" onClick={out}>↪ Log out <span>›</span></button>
+      </section>}
     </div>
   </main>;
-
   const d=D[cur],earned=att.p.reduce((x,y)=>x+(y||0),0);
   let body;
   if(res)body=<Result r={res} again={()=>go(cur,0)} back={home} fix={()=>go(cur,Math.max(0,PH.indexOf((res.blocked||[])[0])))}/>;
