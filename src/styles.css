@@ -841,3 +841,106 @@ input,select,textarea,.teacher-quiz-form textarea,.teacher-quiz-form select,.tea
 .menu-action{font-weight:800;font-size:1rem;cursor:pointer}.menu-action span{font-size:1.4rem;color:var(--mute)}.menu-action:hover{background:#f5f8ff}
 .logout-action{color:#b52e2e;margin-top:10px;border-radius:12px}
 @media(max-width:420px){.home-menu-grid{gap:10px}.home-menu-card{min-height:140px;padding:12px 8px}.home-panel{padding:14px}.home-welcome{padding:16px 12px}}
+
+
+/* ===== Client feedback: blue home surfaces to match the Dhaligent Mind theme ===== */
+.home-welcome,
+.home-progress,
+.home-menu-card,
+.home-panel {
+  color: #f7fbff !important;
+  background: linear-gradient(145deg, #1260d5 0%, #0740ae 52%, #052b7d 100%) !important;
+  border: 1.5px solid rgba(94, 200, 255, .78) !important;
+  box-shadow: 0 8px 24px rgba(0, 13, 65, .28), inset 0 1px 0 rgba(255,255,255,.14) !important;
+}
+.home-welcome h1,
+.home-panel h1,
+.home-panel h2,
+.home-panel h3,
+.home-menu-card>b,
+.home-progress b,
+.home-progress strong {
+  color: #ffffff !important;
+}
+.home-welcome>p,
+.home-menu-card>small,
+.home-progress p,
+.home-progress small,
+.home-panel p,
+.home-panel small {
+  color: #d9edff !important;
+}
+.home-progress .track,
+.home-panel .track {
+  background: rgba(255,255,255,.2) !important;
+}
+.home-menu-card {
+  border-radius: 20px;
+}
+.home-menu-card:hover {
+  background: linear-gradient(145deg, #1973e8 0%, #0a4cbd 52%, #06358f 100%) !important;
+  box-shadow: 0 12px 28px rgba(0, 13, 65, .36), inset 0 1px 0 rgba(255,255,255,.18) !important;
+}
+.home-menu-card>span,
+.home-panel-icon {
+  color: #ffffff !important;
+}
+.home-panel-icon {
+  background: linear-gradient(145deg, #2584ed, #0750b8) !important;
+  border: 1px solid rgba(137,220,255,.65);
+}
+.home-back {
+  color: #ffffff !important;
+  background: linear-gradient(145deg, #2377df, #0843a5) !important;
+  border: 1px solid rgba(125,211,252,.65) !important;
+}
+.profile-card,
+.profile-stats>div {
+  color: #f7fbff !important;
+  background: linear-gradient(145deg, rgba(39,125,220,.88), rgba(5,48,132,.96)) !important;
+  border: 1px solid rgba(119,207,255,.5);
+}
+.profile-card h2,
+.profile-stats b {
+  color: #ffffff !important;
+}
+.profile-role {
+  color: #062b75 !important;
+  background: #a9e2ff !important;
+}
+.profile-stats small {
+  color: #d9edff !important;
+}
+.settings-row,
+.menu-action {
+  color: #f7fbff !important;
+  background: linear-gradient(145deg, #1057bd, #07347f) !important;
+  border-bottom: 1px solid rgba(133,207,255,.28) !important;
+}
+.settings-row small,
+.menu-action span {
+  color: #c9e7ff !important;
+}
+.settings-row:hover,
+.menu-action:hover {
+  background: linear-gradient(145deg, #1b70d7, #08449e) !important;
+}
+.logout-action {
+  color: #ffd0d0 !important;
+}
+.home-panel input,
+.home-panel select,
+.home-panel textarea {
+  color: #ffffff !important;
+  background: #062f80 !important;
+  border-color: #65caff !important;
+}
+.home-panel input::placeholder,
+.home-panel textarea::placeholder {
+  color: #c6e5ff !important;
+}
+@media (max-width: 420px) {
+  .home-welcome,
+  .home-panel { border-radius: 18px; }
+  .home-menu-card { min-height: 140px; }
+}
