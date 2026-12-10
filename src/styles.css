@@ -944,3 +944,46 @@ input,select,textarea,.teacher-quiz-form textarea,.teacher-quiz-form select,.tea
   .home-panel { border-radius: 18px; }
   .home-menu-card { min-height: 140px; }
 }
+
+
+/* Lesson 1 story video: responsive, centered 16:9 player */
+.client-story-video-wrap {
+  width: min(100%, 860px);
+  margin: .25rem auto 1rem;
+  padding: clamp(.85rem, 2.5vw, 1.25rem);
+  border: 1px solid #b9d8f7;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #edf6ff 0%, #dcecff 100%);
+  box-shadow: 0 10px 28px rgba(8, 48, 112, .12);
+}
+.client-story-video-heading {
+  margin: 0 0 .8rem;
+  text-align: left;
+}
+.client-story-video-heading h3 {
+  margin: 0 0 .3rem;
+  color: #0b3678;
+  font-size: clamp(1rem, 2.4vw, 1.2rem);
+}
+.client-story-video-heading p {
+  margin: 0;
+  color: #365778;
+  font-size: .92rem;
+  line-height: 1.55;
+}
+.client-story-video {
+  display: block;
+  width: 100%;
+  max-height: min(68vh, 540px);
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  margin: 0 auto;
+  border: 1px solid rgba(7, 48, 112, .2);
+  border-radius: 14px;
+  background: #061a36;
+  box-shadow: 0 8px 22px rgba(3, 23, 59, .2);
+}
+@media (max-width: 600px) {
+  .client-story-video-wrap { border-radius: 15px; padding: .7rem; }
+  .client-story-video { border-radius: 10px; max-height: 42vh; }
+}

@@ -3,6 +3,7 @@ import Discussion from './Discussion.jsx';
 import LessonGame from './LessonGame.jsx';
 import LessonSim from './LessonSim.jsx';
 import {PHASES, HEART_COUNT, RETRY_WAIT_SECONDS, MISTAKE_DEDUCTION} from './mechanics.js';
+import STORY_CONTENT from './story_content.js';
 const normalize = (s) => String(s || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
 function speechReview(targetText, spokenText) {
   const target=normalize(targetText).split(' ').filter(Boolean), spoken=normalize(spokenText).split(' ').filter(Boolean);
@@ -32,7 +33,13 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
   const [checked,setChecked] = useState(false);
   const recognition = useRef(null);
   const quiz = lesson.quiz || [];
-  const phaseData = [lesson.game, lesson.story?.length ? lesson.story : lesson.storyEnglish, lesson.discussion, lesson.simulation, lesson.quiz][phase] || [];
+  // Lesson 1 uses the approved story text already stored in story_content.js.
+  // Other lessons keep their existing lesson-provided story data unchanged.
+  const storyEntries = useMemo(() => lessonNumber === 1
+    ? (STORY_CONTENT[0]?.p || [])
+    : (lesson.story || []).map((b, i) => ({ b, s: lesson.storyEnglish?.[i] || '' })),
+    [lessonNumber, lesson.story, lesson.storyEnglish]);
+  const phaseData = [lesson.game, storyEntries.length ? storyEntries : lesson.storyEnglish, lesson.discussion, lesson.simulation, lesson.quiz][phase] || [];
   const phaseMeta = [
     ['🎮', 'Game', 'Worth 10 points'],
     ['📖', 'Story', 'Worth 10 points'],
@@ -40,10 +47,12 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
     ['🧪', 'Simulation', 'Worth 10 points'],
     ['📝', 'Quiz', 'Worth 15 points']
   ][phase] || ['📚', 'Activity', ''];
-  const storyLines = useMemo(() => lesson.story.filter(Boolean),[lesson]);
-  const titleLine = lesson.storyTitle || lesson.title;
+  const storyLines = useMemo(() => storyEntries
+    .map((entry) => typeof entry === 'string' ? entry : entry?.b)
+    .filter(Boolean), [storyEntries]);
+  const titleLine = lessonNumber === 1 ? (STORY_CONTENT[0]?.tb || lesson.title) : (lesson.storyTitle || lesson.title);
   const exampleText = (lesson.example || []).slice(1).join(' ');
-  const currentText = phase===2 ? (lesson.discussion?.[step] || '') : phase===1 ? (lesson.storyEnglish?.[step] || storyLines[step] || '') : '';  
+  const currentText = phase===2 ? (lesson.discussion?.[step] || '') : phase===1 ? (storyEntries[step]?.s || storyLines[step] || '') : '';
   const review = transcript && !transcript.startsWith('Speech recognition') && !transcript.startsWith('Microphone') && !transcript.startsWith('Could not') ? speechReview(currentText, transcript) : null;
   useEffect(()=>{setStep(0);setMistakes(0);setHearts(HEART_COUNT);setWait(0);setTranscript('');setReadErrors(0);setListening(false);setQuizAnswers({});setQuizIndex(0);setChecked(false);return()=>{try{recognition.current?.stop()}catch{}}},[lessonNumber,phase]);
   useEffect(()=>{if(!wait)return;const id=setTimeout(()=>setWait(s=>{if(s<=1){setHearts(HEART_COUNT);setStep(0);return 0}return s-1}),1000);return()=>clearTimeout(id)},[wait]);
@@ -77,8 +86,24 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
   </section>;
 
   return <section className="client-lesson">
-    {phase===1 && (lesson.story?.length > 0) && <>
-      {sectionHeading('📖',titleLine,'Read the story aloud one line at a time. Words not recognized are counted as reading mistakes (0.5 point each).')}
+    {phase===1 && (storyEntries.length > 0) && <>
+      {sectionHeading('📖',titleLine,'Watch the story video, then read the story aloud one line at a time.')}
+      {lessonNumber === 1 && <div className="client-story-video-wrap">
+        <div className="client-story-video-heading">
+          <h3>🎬 Watch the Lesson 1 Story</h3>
+          <p>Play the video below. You can pause or replay it anytime before continuing to the story reading.</p>
+        </div>
+        <video
+          className="client-story-video"
+          controls
+          playsInline
+          preload="metadata"
+          aria-label="Lesson 1 story video: Ang Gumamela nga Nangaluya"
+        >
+          <source src={`${import.meta.env.BASE_URL}videos/story-lesson-1.mp4`} type="video/mp4" />
+          Your browser does not support HTML video. Please use a modern browser to watch this story.
+        </video>
+      </div>}
       <div className="client-story-progress">Story line {Math.min(step+1,storyLines.length)} of {storyLines.length}<div className="client-progress"><i style={{width:`${Math.min(100,(step+1)/storyLines.length*100)}%`}}/></div></div>
       {step<storyLines.length&&<div className="client-story-card"><p className="client-story-text">{storyLines[step]}</p>{lesson.storyEnglish?.[step]&&<p className="client-story-english">English reading: {currentText}</p>}<div className="client-word-feedback" aria-label="Word reading feedback">{normalize(currentText).split(' ').map((word,i)=>{const status=review?.words[i]?.status||'';return <span key={i} className={status==='heard'?'word-heard':status==='repeated'?'word-repeated':status==='missed'?'word-missed':''}>{word} </span>})}{review?.extra.map((word,i)=><span key={'extra'+i} className="word-repeated">{word} </span>)}</div>
         <div className="client-row"><button type="button" className="pri" onClick={startMic} disabled={listening}>{listening?'🎙 Listening…':'🎙 Read aloud'}</button>{transcript&&!transcript.startsWith('Speech recognition')&&!transcript.startsWith('Microphone')&&!transcript.startsWith('Could not')&&<button type="button" className="sec" onClick={nextReading}>{step===storyLines.length-1?'Finish Story':'Next line →'}</button>}</div>
