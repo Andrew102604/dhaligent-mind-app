@@ -1,44 +1,19 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Discussion from './Discussion.jsx';
 import LessonGame from './LessonGame.jsx';
 import LessonSim from './LessonSim.jsx';
-import {PHASES, HEART_COUNT, RETRY_WAIT_SECONDS, MISTAKE_DEDUCTION} from './mechanics.js';
+import {PHASES, HEART_COUNT, RETRY_WAIT_SECONDS} from './mechanics.js';
 import STORY_CONTENT from './story_content.js';
-const normalize = (s) => String(s || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
-function speechReview(targetText, spokenText) {
-  const target=normalize(targetText).split(' ').filter(Boolean), spoken=normalize(spokenText).split(' ').filter(Boolean);
-  const dp=Array.from({length:target.length+1},()=>Array(spoken.length+1).fill(0));
-  for(let i=0;i<=target.length;i++)dp[i][0]=i; for(let j=0;j<=spoken.length;j++)dp[0][j]=j;
-  for(let i=1;i<=target.length;i++)for(let j=1;j<=spoken.length;j++)dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(target[i-1]===spoken[j-1]?0:1));
-  const status=Array(target.length).fill('missed'), extra=[]; let i=target.length,j=spoken.length,errors=0;
-  while(i||j){if(i&&j&&target[i-1]===spoken[j-1]&&dp[i][j]===dp[i-1][j-1]){status[i-1]='heard';i--;j--;continue;}
-    if(j&&dp[i][j]===dp[i][j-1]+1){extra.unshift(spoken[j-1]);errors++;j--;continue;}
-    if(i&&j&&dp[i][j]===dp[i-1][j-1]+1){status[i-1]='missed';errors++;i--;j--;continue;}
-    if(i){status[i-1]='missed';errors++;i--;continue;} if(j){extra.unshift(spoken[j-1]);errors++;j--;}}
-  const seen={}; const repeated=new Set(); spoken.forEach(w=>{seen[w]=(seen[w]||0)+1;if(seen[w]>1)repeated.add(w)});
-  const words=target.map((w,k)=>({word:w,status:repeated.has(w)&&status[k]==='heard'?'repeated':status[k]}));
-  return {words,extra,errors};
-}
-
 export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
   const [step,setStep] = useState(0);
   const [mistakes,setMistakes] = useState(0);
   const [hearts,setHearts] = useState(HEART_COUNT);
   const [wait,setWait] = useState(0);
-  const [transcript,setTranscript] = useState('');
-  const [readErrors,setReadErrors] = useState(0);
-  const [listening,setListening] = useState(false);
   const [quizAnswers,setQuizAnswers] = useState({});
   const [quizIndex,setQuizIndex] = useState(0);
   const [checked,setChecked] = useState(false);
-  const recognition = useRef(null);
   const quiz = lesson.quiz || [];
-  // Lesson 1 uses the approved story text already stored in story_content.js.
-  // Other lessons keep their existing lesson-provided story data unchanged.
-  const storyEntries = useMemo(() => lessonNumber === 1
-    ? (STORY_CONTENT[0]?.p || [])
-    : (lesson.story || []).map((b, i) => ({ b, s: lesson.storyEnglish?.[i] || '' })),
-    [lessonNumber, lesson.story, lesson.storyEnglish]);
+  // The Story activity is a video for every lesson (no read-aloud / mic).
   const storyVideo = {
     1: 'videos/story-lesson-1.mp4',
     2: 'videos/story-lesson-2.mp4',
@@ -51,7 +26,7 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
     9: 'videos/story-lesson-9.mp4',
     10: 'videos/story-lesson-10.mp4'
   }[lessonNumber] || '';
-  const phaseData = [lesson.game, (storyEntries.length || storyVideo) ? (storyEntries.length ? storyEntries : [storyVideo]) : lesson.storyEnglish, lesson.discussion, lesson.simulation, lesson.quiz][phase] || [];
+  const phaseData = [lesson.game, storyVideo ? [storyVideo] : lesson.storyEnglish, lesson.discussion, lesson.simulation, lesson.quiz][phase] || [];
   const phaseMeta = [
     ['🎮', 'Game', 'Worth 10 points'],
     ['📖', 'Story', 'Worth 10 points'],
@@ -59,28 +34,11 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
     ['🧪', 'Simulation', 'Worth 10 points'],
     ['📝', 'Quiz', 'Worth 15 points']
   ][phase] || ['📚', 'Activity', ''];
-  const storyLines = useMemo(() => storyEntries
-    .map((entry) => typeof entry === 'string' ? entry : entry?.b)
-    .filter(Boolean), [storyEntries]);
   const titleLine = lessonNumber === 1 ? (STORY_CONTENT[0]?.tb || lesson.title) : (lesson.storyTitle || lesson.title);
-  const exampleText = (lesson.example || []).slice(1).join(' ');
-  const currentText = phase===2 ? (lesson.discussion?.[step] || '') : phase===1 ? (storyEntries[step]?.s || storyLines[step] || '') : '';
-  const review = transcript && !transcript.startsWith('Speech recognition') && !transcript.startsWith('Microphone') && !transcript.startsWith('Could not') ? speechReview(currentText, transcript) : null;
-  useEffect(()=>{setStep(0);setMistakes(0);setHearts(HEART_COUNT);setWait(0);setTranscript('');setReadErrors(0);setListening(false);setQuizAnswers({});setQuizIndex(0);setChecked(false);return()=>{try{recognition.current?.stop()}catch{}}},[lessonNumber,phase]);
+  useEffect(()=>{setStep(0);setMistakes(0);setHearts(HEART_COUNT);setWait(0);setQuizAnswers({});setQuizIndex(0);setChecked(false)},[lessonNumber,phase]);
   useEffect(()=>{if(!wait)return;const id=setTimeout(()=>setWait(s=>{if(s<=1){setHearts(HEART_COUNT);setStep(0);return 0}return s-1}),1000);return()=>clearTimeout(id)},[wait]);
   const wrongMove = () => { if(wait>0)return; setMistakes(v=>v+1); setHearts(h=>{const n=h-1;if(n<=0){setWait(RETRY_WAIT_SECONDS);setStep(0);return 0}return n}); };
   const finish = (raw=0, miss=mistakes) => onDone(miss,raw);
-  const startMic = (targetText=currentText) => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(!SR){setTranscript('Speech recognition is not supported in this browser. Use a browser with microphone speech recognition enabled to complete the read-aloud task.');return;}
-    try {
-      const r = new SR(); recognition.current=r; r.lang='en-US'; r.interimResults=false; r.continuous=false;
-      setTranscript('');setListening(true);
-      r.onresult=e=>{const text=e.results?.[0]?.[0]?.transcript||'';setTranscript(text);const result=speechReview(targetText,text);setReadErrors(result.errors);setMistakes(v=>v+result.errors);setListening(false);};
-      r.onerror=()=>{setListening(false);setTranscript('Microphone recognition failed. Check permission, then try again or continue after reading aloud.');};r.onend=()=>setListening(false);r.start();
-    } catch {setListening(false);setTranscript('Could not start the microphone. Check browser microphone permission and try again.');}
-  };
-  const nextReading = () => { const count=phase===2?(lesson.discussion||[]).length:storyLines.length; if(step<count-1){setStep(s=>s+1);setTranscript('');setReadErrors(0)}else finish(5); };
   const quizDone = quiz.length > 0 && quiz.every((_,i)=>quizAnswers[i] !== undefined);
   const quizScore = quiz.length ? quiz.reduce((n,q,i)=>n+(quizAnswers[i]===q.answer?1:0),0)/quiz.length*15 : 0;
   const currentQuiz = quiz[quizIndex];
@@ -98,9 +56,9 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
   </section>;
 
   return <section className="client-lesson">
-    {phase===1 && (storyEntries.length > 0 || storyVideo) && <>
-      {sectionHeading('📖',titleLine,storyLines.length ? 'Watch the story video, then read the story aloud one line at a time.' : 'Watch the story video, then finish this Story activity.')}
-      {storyVideo && <div className="client-story-video-wrap">
+    {phase===1 && storyVideo && <>
+      {sectionHeading('📖',titleLine,'Watch the story video, then finish this Story activity.')}
+      <div className="client-story-video-wrap">
         <div className="client-story-video-heading">
           <h3>🎬 Watch the Lesson {lessonNumber} Story</h3>
           <p>Play the video below. You can pause, replay, or watch it in full screen.</p>
@@ -115,30 +73,16 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
           <source src={`${import.meta.env.BASE_URL}${storyVideo}`} type="video/mp4" />
           Your browser does not support HTML video. Please use a modern browser to watch this story.
         </video>
-      </div>}
-      {storyLines.length === 0 && <div className="client-story-video-complete">
+      </div>
+      <div className="client-story-video-complete">
         <p>Human nimo matan-aw ang video, i-tap ang button sa ubos aron makompleto ang Story activity.</p>
         <button type="button" className="pri" onClick={()=>finish(5)}>Finish Story / Complete ▶</button>
-      </div>}
-      {storyLines.length > 0 && <>
-      <div className="client-story-progress">Story line {Math.min(step+1,storyLines.length)} of {storyLines.length}<div className="client-progress"><i style={{width:`${Math.min(100,(step+1)/storyLines.length*100)}%`}}/></div></div>
-      {step<storyLines.length&&<div className="client-story-card"><p className="client-story-text">{storyLines[step]}</p>{lesson.storyEnglish?.[step]&&<p className="client-story-english">English reading: {currentText}</p>}<div className="client-word-feedback" aria-label="Word reading feedback">{normalize(currentText).split(' ').map((word,i)=>{const status=review?.words[i]?.status||'';return <span key={i} className={status==='heard'?'word-heard':status==='repeated'?'word-repeated':status==='missed'?'word-missed':''}>{word} </span>})}{review?.extra.map((word,i)=><span key={'extra'+i} className="word-repeated">{word} </span>)}</div>
-        <div className="client-row"><button type="button" className="pri" onClick={startMic} disabled={listening}>{listening?'🎙 Listening…':'🎙 Read aloud'}</button>{transcript&&!transcript.startsWith('Speech recognition')&&!transcript.startsWith('Microphone')&&!transcript.startsWith('Could not')&&<button type="button" className="sec" onClick={nextReading}>{step===storyLines.length-1?'Finish Story':'Next line →'}</button>}</div>
-        {transcript&&<p className="client-muted" role="status">Recognized: {transcript}{review&&<span> · {readErrors} reading mistake{readErrors===1?'':'s'} (−{(readErrors*MISTAKE_DEDUCTION).toFixed(1)} points)</span>}</p>}{(transcript.startsWith('Speech recognition')||transcript.startsWith('Microphone')||transcript.startsWith('Could not'))&&<button type="button" className="sec" onClick={startMic}>Try microphone again</button>}
-      </div>}
-      </>}
+      </div>
     </>}
     {phase===3 && (lesson.simulation?.length > 0) && <>
       {sectionHeading('🧪',lesson.simulation[0]?.replace(/^Mission:\s*/i,'')||'Simulation','Follow the client-provided simulation steps in order.')}
       <div className="client-sim-stage"><div className="client-sim-plant" aria-hidden="true">🌱</div><div className="client-sim-count">STEP {Math.min(step+1,taskList.length-1)} / {Math.max(1,taskList.length-1)}</div><h3>{taskList[Math.min(step+1,taskList.length-1)]}</h3><p>Try the action, then mark it complete to continue the simulation.</p>
       {step<taskList.length-1?<button className="pri" onClick={()=>setStep(s=>s+1)}>I completed this step →</button>:<button className="pri" onClick={()=>finish(10)}>Finish Simulation ✓</button>}</div>
-    </>}
-    {phase===2 && (lesson.discussion?.length > 0) && <>
-      {sectionHeading('💡','Discussion','Read each discussion slide aloud in English. Missed words are marked red, repeated words yellow, and each reading mistake deducts 0.5 points.')}
-      <div className="client-story-progress">Discussion slide {Math.min(step+1,lesson.discussion.length)} of {lesson.discussion.length}<div className="client-progress"><i style={{width:`${Math.min(100,(step+1)/lesson.discussion.length*100)}%`}}/></div></div>
-      <div className="client-reading-card client-discussion-slide"><span className="client-kicker">KEY IDEA {step+1}</span><p className="client-discussion-text">{currentText}</p><div className="client-word-feedback" aria-label="Word reading feedback">{normalize(currentText).split(' ').map((word,i)=>{const status=review?.words[i]?.status||'';return <span key={i} className={status==='heard'?'word-heard':status==='repeated'?'word-repeated':status==='missed'?'word-missed':''}>{word} </span>})}{review?.extra.map((word,i)=><span key={'extra'+i} className="word-repeated">{word} </span>)}</div>
-      <div className="client-row"><button type="button" className="pri" onClick={()=>startMic(currentText)} disabled={listening}>{listening?'🎙 Listening…':'🎙 Read this slide aloud'}</button>{transcript&&!transcript.startsWith('Speech recognition')&&!transcript.startsWith('Microphone')&&!transcript.startsWith('Could not')&&<button type="button" className="sec" onClick={nextReading}>{step===lesson.discussion.length-1?'Finish Discussion':'Next slide →'}</button>}</div>
-      {transcript&&<p className="client-muted" role="status">Recognized: {transcript}{review&&<span> · {readErrors} reading mistake{readErrors===1?'':'s'} (−{(readErrors*MISTAKE_DEDUCTION).toFixed(1)} points)</span>}</p>}{(transcript.startsWith('Speech recognition')||transcript.startsWith('Microphone')||transcript.startsWith('Could not'))&&<button type="button" className="sec" onClick={()=>startMic(currentText)}>Try microphone again</button>}</div>
     </>}
     {phase===4 && (lesson.quiz?.length > 0) && <>
       {sectionHeading('📝','Knowledge Check','Choose the best answer for each question. You can move between questions before submitting.')}

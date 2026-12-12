@@ -2,7 +2,6 @@ import {useState,useEffect,useRef} from "react";
 import CLIENT from "./client_lessons.js";
 import ClientLesson from "./ClientLesson.jsx";
 import {PHASES as PH, POINTS_BY_PHASE as PTS, TOTAL_POINTS as TOTAL, PASSING_POINTS as NEED, MISTAKE_DEDUCTION as MISTAKE, scoreActivity, scoreLesson} from "./mechanics.js";
-import {processWords,best,mistakes,norm,SR} from "./read.js";
 const D=CLIENT.map((d)=>({...d,t:d.title,s:{p:"🌱",n:(d.storyTitle||"Content pending").trim()},z:d.quiz}));
 
 const fmt=n=>Number.isInteger(n)?String(n):n.toFixed(1);
@@ -147,53 +146,6 @@ function SimRun({d,onDone}){
   return <Steps l={d.m.l} end={<Act a={d.m.a} onBad={()=>setM(x=>x+1)}><button className="pri" onClick={()=>onDone(m)}>Next: discussion</button></Act>}/>;
 }
 
-// Read aloud: the app listens. Missed word = red, repeated word = yellow, each one is a mistake.
-function ReadAloud({text,onDone,lang}){
-  const toks=text.split(/\s+/).filter(Boolean),sp=toks.map(t=>/[a-z0-9]/i.test(t)),exp=toks.filter((t,i)=>sp[i]).map(norm);
-  const [st,setSt]=useState(()=>exp.map(()=>0)),[idx,setIdx]=useState(0),[on,setOn]=useState(false),[err,setErr]=useState("");
-  const R=useRef({st:exp.map(()=>0),idx:0,rec:null,want:false,fin:false});
-  const stop=()=>{R.current.want=false;setOn(false);try{R.current.rec&&R.current.rec.abort()}catch(e){}};
-  useEffect(()=>()=>stop(),[]);
-  const loose=!!lang&&lang!=="en-US";
-  const handle=alts=>{const r=R.current;if(r.fin)return;const o=best(exp,r.st,r.idx,alts,loose);r.st=o.st;r.idx=o.idx;setSt(o.st);setIdx(o.idx);
-    if(o.idx>=exp.length){r.fin=true;stop();setTimeout(()=>onDone(mistakes(o.st)),900)}};
-  const start=()=>{const C=SR();if(!C){setErr("unsupported");return}
-    setErr("");const rec=new C();rec.lang=lang||"en-US";rec.continuous=true;rec.interimResults=false;rec.maxAlternatives=5;
-    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)handle(Array.from(e.results[i],a=>a.transcript.split(/\s+/)))};
-    rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){stop();setErr("mic")}else if(e.error==="network"){stop();setErr("net")}};
-    rec.onend=()=>{if(R.current.want)try{rec.start()}catch(x){}};
-    R.current.rec=rec;R.current.want=true;setOn(true);try{rec.start()}catch(x){}};
-  let j=-1;
-  return <div className="readbox">
-    <p className="read" aria-live="polite">{toks.map((t,i)=>{const w=sp[i]?(++j):-1,c=w<0?"":["","ok","miss","rep"][st[w]]+(w===idx&&on?" cur":"");return <span key={i} className={c}>{t} </span>})}</p>
-    <div className="row">
-      <button className="pri" onClick={on?stop:start}>{on?"⏹ Stop":"🎤 Read it out loud"}</button>
-      {err==="unsupported"&&<button className="sec" onClick={()=>onDone(0)}>I read it (this browser cannot listen)</button>}
-    </div>
-    {err==="mic"&&<p className="warn">Please allow the microphone, then tap the button again.</p>}
-    {err==="net"&&<p className="warn">Listening needs an internet connection. Please connect and try again.</p>}
-    {err==="unsupported"&&<p className="warn">This browser cannot listen. Use Chrome, Edge, or Safari.</p>}
-    <p className="m">Read every word out loud. <span className="lg miss">Red</span> = missed word, <span className="lg rep">Yellow</span> = repeated word. Each one costs {MISTAKE} point.</p>
-  </div>;
-}
-
-function ReadLines({l,end}){
-  const [i,setI]=useState(0),[m,setM]=useState(0),[fin,setFin]=useState(false);
-  return <>
-    <ul className="wl">{l.slice(0,i).map((x,k)=><li key={k}>{x}</li>)}</ul>
-    {fin?end(m):<ReadAloud key={i} text={l[i]} onDone={x=>{setM(m+x);i<l.length-1?setI(i+1):setFin(true)}}/>}
-  </>;
-}
-
-function Disc({d,onDone}){
-  const [w,setW]=useState(0),[m,setM]=useState(0),[ok,setOk]=useState(false),s=d.d[w],last=w>=d.d.length-1;
-  return <>
-    <h2>{s[0]}</h2>
-    <ReadAloud key={w} text={s[1]} onDone={x=>{setM(m+x);setOk(true)}}/>
-    {ok&&(last?<button className="pri" onClick={()=>onDone(m)}>Take the quiz</button>:<button className="pri" onClick={()=>{setW(w+1);setOk(false)}}>Next</button>)}
-  </>;
-}
-
 function Quiz({d,onDone}){
   const [q]=useState(()=>d.z.map(x=>Array.isArray(x[1])
     ?[x[0],sh(x[1].map((t,j)=>[t,j===x[2]]))]
@@ -279,7 +231,7 @@ function Admin({tk,me,back}){
   return <main id="app">
     <nav className="bar"><button className="back" onClick={back}>‹ Back</button><span>Teacher Dashboard</span><Net/><Inst/><Fs/><img src={B+"bulb.png"} alt=""/></nav>
     <div className="wrap">
-    <h1>Teacher Dashboard</h1><p className="m">Monitor student progress, lesson records, reading weaknesses, manage accounts, and assign personalized questions.</p><h2>Student records ({list.length})</h2>
+    <h1>Teacher Dashboard</h1><p className="m">Monitor student progress, lesson records, manage accounts, and assign personalized questions.</p><h2>Student records ({list.length})</h2>
     {err&&<p className="warn" role="alert">{err}</p>}
     <div className="sum" role="status"><div><b>{stu.length}</b><span>Students</span></div><div><b>{start}</b><span>In progress</span></div><div><b>{fin}</b><span>Finished all 10</span></div><div><b>{avg}%</b><span>Average progress</span></div>
       <button className="sec" onClick={load}>↻ Refresh</button></div>
@@ -310,7 +262,7 @@ function Admin({tk,me,back}){
       <div className="track"><i style={{width:u.done/10*100+"%"}}/></div>
       <p className="m"><span className={"st "+stat(u)[1]}>{stat(u)[0]}</span> {u.done<10?"Now on Lesson "+(u.done+1):"All lessons complete"} · <span className="stars">★ {u.stars.reduce((x,y)=>x+y,0)}</span> / 50 stars</p>
       <div className="sg" aria-label="Progress per session">{Array.from({length:10},(_,i)=><span key={i} className={i<u.done?"dn":i===u.done?"nw":""} title={"Session "+(i+1)+(i<u.done?": done, "+u.stars[i]+" stars":i===u.done?": in progress":": locked")}><b>{i+1}</b><small>{i<u.done?(u.stars[i]?u.stars[i]+"★":"✓"):i===u.done?"…":"🔒"}</small></span>)}</div>
-      <p className="m">Reading tracker: red = missed words · yellow = repeated words. Records will appear after lesson reading content is supplied.</p><div className="row">
+      <div className="row">
         <button className="sec" onClick={()=>pw(u)}>Reset password</button>
         <button className="sec" onClick={()=>confirm(`Reset progress of ${u.name} to 0?`)&&upd(u,{done:0})}>Reset progress</button>
         {u.id!==me&&<button className="sec danger" onClick={()=>del(u)}>Delete</button>}
