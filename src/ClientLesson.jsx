@@ -39,7 +39,12 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
     ? (STORY_CONTENT[0]?.p || [])
     : (lesson.story || []).map((b, i) => ({ b, s: lesson.storyEnglish?.[i] || '' })),
     [lessonNumber, lesson.story, lesson.storyEnglish]);
-  const phaseData = [lesson.game, storyEntries.length ? storyEntries : lesson.storyEnglish, lesson.discussion, lesson.simulation, lesson.quiz][phase] || [];
+  const storyVideo = {
+    1: 'videos/story-lesson-1.mp4',
+    2: 'videos/story-lesson-2.mp4',
+    3: 'videos/story-lesson-3.mp4'
+  }[lessonNumber] || '';
+  const phaseData = [lesson.game, (storyEntries.length || storyVideo) ? (storyEntries.length ? storyEntries : [storyVideo]) : lesson.storyEnglish, lesson.discussion, lesson.simulation, lesson.quiz][phase] || [];
   const phaseMeta = [
     ['🎮', 'Game', 'Worth 10 points'],
     ['📖', 'Story', 'Worth 10 points'],
@@ -86,29 +91,35 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
   </section>;
 
   return <section className="client-lesson">
-    {phase===1 && (storyEntries.length > 0) && <>
-      {sectionHeading('📖',titleLine,'Watch the story video, then read the story aloud one line at a time.')}
-      {lessonNumber === 1 && <div className="client-story-video-wrap">
+    {phase===1 && (storyEntries.length > 0 || storyVideo) && <>
+      {sectionHeading('📖',titleLine,storyLines.length ? 'Watch the story video, then read the story aloud one line at a time.' : 'Watch the story video, then finish this Story activity.')}
+      {storyVideo && <div className="client-story-video-wrap">
         <div className="client-story-video-heading">
-          <h3>🎬 Watch the Lesson 1 Story</h3>
-          <p>Play the video below. You can pause or replay it anytime before continuing to the story reading.</p>
+          <h3>🎬 Watch the Lesson {lessonNumber} Story</h3>
+          <p>Play the video below. You can pause, replay, or watch it in full screen.</p>
         </div>
         <video
           className="client-story-video"
           controls
           playsInline
           preload="metadata"
-          aria-label="Lesson 1 story video: Ang Gumamela nga Nangaluya"
+          aria-label={`Lesson ${lessonNumber} story video`}
         >
-          <source src={`${import.meta.env.BASE_URL}videos/story-lesson-1.mp4`} type="video/mp4" />
+          <source src={`${import.meta.env.BASE_URL}${storyVideo}`} type="video/mp4" />
           Your browser does not support HTML video. Please use a modern browser to watch this story.
         </video>
       </div>}
+      {storyLines.length === 0 && <div className="client-story-video-complete">
+        <p>Human nimo matan-aw ang video, i-tap ang button sa ubos aron makompleto ang Story activity.</p>
+        <button type="button" className="pri" onClick={()=>finish(5)}>Finish Story / Complete ▶</button>
+      </div>}
+      {storyLines.length > 0 && <>
       <div className="client-story-progress">Story line {Math.min(step+1,storyLines.length)} of {storyLines.length}<div className="client-progress"><i style={{width:`${Math.min(100,(step+1)/storyLines.length*100)}%`}}/></div></div>
       {step<storyLines.length&&<div className="client-story-card"><p className="client-story-text">{storyLines[step]}</p>{lesson.storyEnglish?.[step]&&<p className="client-story-english">English reading: {currentText}</p>}<div className="client-word-feedback" aria-label="Word reading feedback">{normalize(currentText).split(' ').map((word,i)=>{const status=review?.words[i]?.status||'';return <span key={i} className={status==='heard'?'word-heard':status==='repeated'?'word-repeated':status==='missed'?'word-missed':''}>{word} </span>})}{review?.extra.map((word,i)=><span key={'extra'+i} className="word-repeated">{word} </span>)}</div>
         <div className="client-row"><button type="button" className="pri" onClick={startMic} disabled={listening}>{listening?'🎙 Listening…':'🎙 Read aloud'}</button>{transcript&&!transcript.startsWith('Speech recognition')&&!transcript.startsWith('Microphone')&&!transcript.startsWith('Could not')&&<button type="button" className="sec" onClick={nextReading}>{step===storyLines.length-1?'Finish Story':'Next line →'}</button>}</div>
         {transcript&&<p className="client-muted" role="status">Recognized: {transcript}{review&&<span> · {readErrors} reading mistake{readErrors===1?'':'s'} (−{(readErrors*MISTAKE_DEDUCTION).toFixed(1)} points)</span>}</p>}{(transcript.startsWith('Speech recognition')||transcript.startsWith('Microphone')||transcript.startsWith('Could not'))&&<button type="button" className="sec" onClick={startMic}>Try microphone again</button>}
       </div>}
+      </>}
     </>}
     {phase===3 && (lesson.simulation?.length > 0) && <>
       {sectionHeading('🧪',lesson.simulation[0]?.replace(/^Mission:\s*/i,'')||'Simulation','Follow the client-provided simulation steps in order.')}
