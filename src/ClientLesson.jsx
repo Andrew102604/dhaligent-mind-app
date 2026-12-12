@@ -42,7 +42,9 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
   const storyVideo = {
     1: 'videos/story-lesson-1.mp4',
     2: 'videos/story-lesson-2.mp4',
-    3: 'videos/story-lesson-3.mp4'
+    3: 'videos/story-lesson-3.mp4',
+    4: 'videos/story-lesson-4.mp4',
+    5: 'videos/story-lesson-5.mp4'
   }[lessonNumber] || '';
   const phaseData = [lesson.game, (storyEntries.length || storyVideo) ? (storyEntries.length ? storyEntries : [storyVideo]) : lesson.storyEnglish, lesson.discussion, lesson.simulation, lesson.quiz][phase] || [];
   const phaseMeta = [
