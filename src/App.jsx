@@ -340,7 +340,7 @@ export default function App(){
     if(ok)pass(st);else setAtt(cur,fresh());
   };
     if(!splashDone)return <main id="app" className="splash-screen">
-      <div className="splash-content"><img src={B+"logo.jpg"} alt="DhaLiGent Mind logo"/><p>Think. Understand. Achieve.</p><span className="splash-loader" aria-label="Loading"/></div>
+      <div className="splash-content"><img src={B+"logo.jpg"} alt="DhaLiGent Mind logo"/><span className="splash-loader" aria-label="Loading"/></div>
     </main>;
     if(!ready)return <main id="app" className="loading-screen"><p className="m">Loading...</p></main>;
     if(!user)return <Login onAuth={enter}/>;
