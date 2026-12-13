@@ -15,9 +15,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       injectManifest: {
+        // Story videos are downloaded into their own cache by src/sw.js.
+        // Do not precache them a second time (avoids duplicating ~70 MB).
         globPatterns: ['**/*.{js,css,html,png,jpg,jpeg,svg,ico,woff2,webp}'],
-        maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
-        cleanupOutdatedCaches: true
+        maximumFileSizeToCacheInBytes: 20 * 1024 * 1024
       },
       manifest: {
         name: 'DhaLiGent Mind 2026',
