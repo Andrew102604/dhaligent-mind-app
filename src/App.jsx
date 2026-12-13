@@ -342,7 +342,7 @@ export default function App(){
     if(!splashDone)return <main id="app" className="splash-screen">
       <div className="splash-content"><img src={B+"logo.jpg"} alt="DhaLiGent Mind logo"/><p>Think. Understand. Achieve.</p><span className="splash-loader" aria-label="Loading"/></div>
     </main>;
-    if(!ready)return <main id="app"><p className="m">Loading...</p></main>;
+    if(!ready)return <main id="app" className="loading-screen"><p className="m">Loading...</p></main>;
     if(!user)return <Login onAuth={enter}/>;
     if(adm)return <Admin tk={tk} me={user.id} back={()=>setAdm(false)}/>;
 

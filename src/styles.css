@@ -987,3 +987,7 @@ input,select,textarea,.teacher-quiz-form textarea,.teacher-quiz-form select,.tea
   .client-story-video-wrap { border-radius: 15px; padding: .7rem; }
   .client-story-video { border-radius: 10px; max-height: 42vh; }
 }
+
+/* Center the splash + loading screens (#app is a column flex container, so it needs an ID-level override) */
+#app.splash-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh}
+#app.loading-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;text-align:center}
