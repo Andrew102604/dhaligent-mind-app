@@ -358,10 +358,10 @@ export default function App(){
           <div className="home-progress"><b>{done} of 10 lessons completed</b><div className="track"><i style={{width:(done/10*100)+"%"}}/></div></div>
         </header>
         <section className="home-menu-grid" aria-label="Main menu">
-          <button className="home-menu-card" onClick={()=>setHomeTab("lessons")}><span>📚</span><b>Lessons</b><small>Explore all 10 lessons</small></button>
-          <button className="home-menu-card" onClick={()=>setHomeTab("profile")}><span>👤</span><b>{user.role==="admin"?"Teacher Profile":"Student Profile"}</b><small>View account information</small></button>
-          <button className="home-menu-card" onClick={()=>setHomeTab("settings")}><span>⚙️</span><b>Settings</b><small>App preferences</small></button>
-          <button className="home-menu-card" onClick={()=>setHomeTab("menu")}><span>☰</span><b>Menu</b><small>More actions</small></button>
+          <button className="home-menu-card" onClick={()=>setHomeTab("lessons")}><span>📚</span><b>Lessons</b></button>
+          <button className="home-menu-card" onClick={()=>setHomeTab("profile")}><span>👤</span><b>{user.role==="admin"?"Teacher Profile":"Student Profile"}</b></button>
+          <button className="home-menu-card" onClick={()=>setHomeTab("settings")}><span>⚙️</span><b>Settings</b></button>
+          <button className="home-menu-card" onClick={()=>setHomeTab("menu")}><span>☰</span><b>Menu</b></button>
         </section>
       </>}
       {homeTab==="lessons"&&<section className="home-panel">
