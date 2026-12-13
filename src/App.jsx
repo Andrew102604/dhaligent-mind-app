@@ -18,6 +18,7 @@ const api=async(url,o={},t)=>{
 };
 const sh=a=>[...a].sort(()=>Math.random()-.5);
 const OFFLINE_ACCOUNTS_KEY="dm26offlineAccounts";
+const OFFLINE_SESSION_KEY="dm26offlineSession";
 const readOfflineAccounts=()=>{try{return JSON.parse(localStorage.getItem(OFFLINE_ACCOUNTS_KEY)||"{}")||{}}catch{return{}}};
 const passwordDigest=async(password,salt)=>{
   if(!globalThis.crypto?.subtle)throw new Error("Offline login needs a secure HTTPS app connection. Open the app online once to prepare it.");
@@ -25,13 +26,13 @@ const passwordDigest=async(password,salt)=>{
   const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:150000,hash:"SHA-256"},material,256);
   return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
 };
-const saveOfflineAccount=async(user,password)=>{
+const saveOfflineAccount=async(user,password,token)=>{
   const salt=crypto.getRandomValues(new Uint8Array(16));
   const digest=await passwordDigest(password,salt);
   const accounts=readOfflineAccounts();
   accounts[String(user.username||"").toLowerCase()]={
     salt:Array.from(salt,b=>b.toString(16).padStart(2,"0")).join(""),
-    digest,user
+    digest,user,token:token||null
   };
   localStorage.setItem(OFFLINE_ACCOUNTS_KEY,JSON.stringify(accounts));
 };
@@ -41,8 +42,9 @@ const verifyOfflineAccount=async(username,password)=>{
   const salt=new Uint8Array((record.salt.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));
   const digest=await passwordDigest(password,salt);
   if(digest!==record.digest)return null;
-  try{const latest=JSON.parse(localStorage.getItem("dm26u")||"null");if(latest&&String(latest.username).toLowerCase()===String(record.user.username).toLowerCase())return {...record.user,...latest}}catch{}
-  return record.user;
+  let user=record.user;
+  try{const latest=JSON.parse(localStorage.getItem("dm26u")||"null");if(latest&&String(latest.username).toLowerCase()===String(record.user.username).toLowerCase())user={...record.user,...latest}}catch{}
+  return {user,token:record.token||null};
 };
 
 function Plant({n}){
@@ -309,6 +311,20 @@ function Admin({tk,me,back}){
   </main>;
 }
 
+function OfflineVideoStatus(){
+  const read=()=>{try{return JSON.parse(localStorage.getItem("dm26_video_cache_status")||"null")||{cached:0,total:10,failed:0}}catch{return{cached:0,total:10,failed:0}}};
+  const [status,setStatus]=useState(read);
+  useEffect(()=>{
+    const update=e=>setStatus(e.detail||read());
+    addEventListener("dm26-video-cache-status",update);
+    return()=>removeEventListener("dm26-video-cache-status",update);
+  },[]);
+  const count=Number(status.cached)||0;
+  const total=Number(status.total)||10;
+  const failed=Number(status.failed)||0;
+  return <p className="m" role="status">Story videos saved for offline: <b>{count}/{total}</b>{count===total?" · Ready for offline playback":failed?` · ${failed} download(s) failed`:" · Keep the app online until downloading finishes."}</p>;
+}
+
 function Login({onAuth}){
   const [signup,setSignup]=useState(true),[reg,setReg]=useState(false),[f,setF]=useState({name:"",username:"",password:""}),[err,setErr]=useState(""),[busy,setBusy]=useState(false),[show,setShow]=useState(false),[okMsg,setOkMsg]=useState("");
   useEffect(()=>{fetch("/api/config").then(r=>r.json()).then(c=>setSignup(c.signup!==false)).catch(()=>{})},[]);
@@ -316,13 +332,18 @@ function Login({onAuth}){
   const submit=async e=>{e.preventDefault();setBusy(true);setErr("");
     try{
       const r=await api(reg?"/api/register":"/api/login",{method:"POST",body:f});
-      try{await saveOfflineAccount(r.user,f.password)}catch(cacheError){console.warn("Could not prepare offline login:",cacheError)}
-      if(reg){setReg(false);setF({name:"",username:"",password:""});setShow(false);setOkMsg("Account created! Please log in with your username and password. This device is now prepared for offline login.")}
-      else onAuth(r);
+      let offlineSaved=false;
+      try{await saveOfflineAccount(r.user,f.password,r.token);offlineSaved=true}
+      catch(cacheError){console.warn("Could not prepare offline login:",cacheError)}
+      if(reg){setReg(false);setF({name:"",username:"",password:""});setShow(false);setOkMsg(offlineSaved?"Account created! This device is prepared for offline login.":"Account created, but offline login could not be prepared on this device.")}
+      else{
+        if(!offlineSaved)console.warn("Offline login is not ready on this device.");
+        onAuth(r);
+      }
     }catch(x){
       if(!reg&&x.status===0){
-        try{const offlineUser=await verifyOfflineAccount(f.username,f.password);
-          if(offlineUser){onAuth({token:null,user:offlineUser});setOkMsg("Logged in using this device's saved offline account.")}
+        try{const offlineSession=await verifyOfflineAccount(f.username,f.password);
+          if(offlineSession?.user){onAuth({token:offlineSession.token,user:offlineSession.user});setOkMsg("Logged in using this device's saved offline account.")}
           else setErr("No matching offline account is saved on this device. Connect to the internet and log in once first.");
         }catch(localError){setErr(localError.message)}
       }else setErr(x.message)
@@ -333,6 +354,7 @@ function Login({onAuth}){
     <form className="card" onSubmit={submit}>
       <h2>{reg?"Create your account":"Log in to start learning"}</h2>
       <p className="m tagl">This app helps your mind learn and grow.</p>
+      <OfflineVideoStatus/>
       {reg&&<label>Full name<input value={f.name} onChange={set("name")} autoComplete="name" required/></label>}
       <label>Username<input value={f.username} onChange={set("username")} autoComplete="username" autoCapitalize="none" required/></label>
       <label>Password<div className="pw"><input type={show?"text":"password"} value={f.password} onChange={set("password")} autoComplete={reg?"new-password":"current-password"} required/>
@@ -351,7 +373,12 @@ function Login({onAuth}){
 
 export default function App(){
   const [tk,setTk]=useState(()=>{try{return localStorage.getItem("dm26t")}catch(e){return null}});
-  const cached=(()=>{try{return tk?JSON.parse(localStorage.getItem("dm26u")):null}catch(e){return null}})();
+  // A locally authenticated session must survive a page refresh while offline.
+  // Keep this marker separate from the server JWT: offline sessions have no JWT.
+  const cached=(()=>{try{
+    const hasOfflineSession=localStorage.getItem(OFFLINE_SESSION_KEY)==="1";
+    return (tk||hasOfflineSession)?JSON.parse(localStorage.getItem("dm26u")):null;
+  }catch(e){return null}})();
   const pend=()=>{try{const p=JSON.parse(localStorage.getItem("dm26p")||"null")||{};return{done:Math.max(0,Math.min(10,Number(p.done)||0)),stars:S10(p.stars)}}catch(e){return{done:0,stars:S10()}}};
   const mx=(a,b)=>S10(a).map((x,i)=>Math.max(x,S10(b)[i]));
   const [user,setUser]=useState(cached),[ready,setReady]=useState(!tk||!!cached),[done,setDone]=useState(cached?Math.min(10,Math.max(Number(cached.done)||0,pend().done)):0);
@@ -361,8 +388,12 @@ export default function App(){
   const [homeTab,setHomeTab]=useState("home");
   const [splashDone,setSplashDone]=useState(false);
   useEffect(()=>{const timer=setTimeout(()=>setSplashDone(true),3000);return()=>clearTimeout(timer)},[]);
-  const out=()=>{try{localStorage.removeItem("dm26t")}catch(e){}setTk(null);setUser(null);setDone(0);setStars(S10());setAtts({});setRes(null);setPh(-1);setAdm(false)};
-  const enter=r=>{try{if(r.token)localStorage.setItem("dm26t",r.token);else localStorage.removeItem("dm26t");localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}setTk(r.token||null);setUser(r.user);setDone(Math.min(10,Math.max(Number(r.user.done)||0,pend().done)));setStars(mx(r.user.stars,pend().stars));setAtts(loadA(r.user.id));setRes(null);setPh(-1);setHomeTab("home");setReady(true)};
+  const out=()=>{try{localStorage.removeItem("dm26t");localStorage.removeItem(OFFLINE_SESSION_KEY);localStorage.removeItem("dm26u")}catch(e){}setTk(null);setUser(null);setDone(0);setStars(S10());setAtts({});setRes(null);setPh(-1);setAdm(false)};
+  const enter=r=>{try{
+    if(r.token){localStorage.setItem("dm26t",r.token);localStorage.removeItem(OFFLINE_SESSION_KEY)}
+    else{localStorage.removeItem("dm26t");localStorage.setItem(OFFLINE_SESSION_KEY,"1")}
+    localStorage.setItem("dm26u",JSON.stringify(r.user))
+  }catch(e){}setTk(r.token||null);setUser(r.user);setDone(Math.min(10,Math.max(Number(r.user.done)||0,pend().done)));setStars(mx(r.user.stars,pend().stars));setAtts(loadA(r.user.id));setRes(null);setPh(-1);setHomeTab("home");setReady(true)};
   useEffect(()=>{if(!tk)return;
     api("/api/me",{},tk).then(r=>{setUser(r.user);setDone(Math.min(10,Math.max(Number(r.user.done)||0,pend().done)));setStars(mx(r.user.stars,pend().stars));try{localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}}).catch(e=>{if(e.status===401){try{localStorage.removeItem("dm26t")}catch{}setTk(null);setUser(null)}}).finally(()=>setReady(true))},[]);
   const sync=()=>{const p=pend();if((p.done||p.stars.some(Boolean))&&tk)api("/api/progress",{method:"PUT",body:{done:p.done,stars:p.stars}},tk).then(()=>{try{localStorage.removeItem("dm26p")}catch(e){}}).catch(()=>{})};
@@ -405,6 +436,7 @@ export default function App(){
           <p>Grade 8 · Plant Transport</p>
           <div className="home-progress"><b>{done} of 10 lessons completed</b><div className="track"><i style={{width:(done/10*100)+"%"}}/></div></div>
         </header>
+        <OfflineVideoStatus/>
         <section className="home-menu-grid" aria-label="Main menu">
           <button className="home-menu-card" onClick={()=>setHomeTab("lessons")}><span>📚</span><b>Lessons</b></button>
           <button className="home-menu-card" onClick={()=>setHomeTab("profile")}><span>👤</span><b>{user.role==="admin"?"Teacher Profile":"Student Profile"}</b></button>

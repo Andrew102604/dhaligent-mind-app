@@ -6,6 +6,7 @@ import {PHASES, HEART_COUNT, RETRY_WAIT_SECONDS} from './mechanics.js';
 import STORY_CONTENT from './story_content.js';
 export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
   const [step,setStep] = useState(0);
+  const [videoError,setVideoError] = useState('');
   const [mistakes,setMistakes] = useState(0);
   const [hearts,setHearts] = useState(HEART_COUNT);
   const [wait,setWait] = useState(0);
@@ -35,7 +36,7 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
     ['📝', 'Quiz', 'Worth 15 points']
   ][phase] || ['📚', 'Activity', ''];
   const titleLine = lessonNumber === 1 ? (STORY_CONTENT[0]?.tb || lesson.title) : (lesson.storyTitle || lesson.title);
-  useEffect(()=>{setStep(0);setMistakes(0);setHearts(HEART_COUNT);setWait(0);setQuizAnswers({});setQuizIndex(0);setChecked(false)},[lessonNumber,phase]);
+  useEffect(()=>{setStep(0);setMistakes(0);setHearts(HEART_COUNT);setWait(0);setQuizAnswers({});setQuizIndex(0);setChecked(false);setVideoError('')},[lessonNumber,phase]);
   useEffect(()=>{if(!wait)return;const id=setTimeout(()=>setWait(s=>{if(s<=1){setHearts(HEART_COUNT);setStep(0);return 0}return s-1}),1000);return()=>clearTimeout(id)},[wait]);
   const wrongMove = () => { if(wait>0)return; setMistakes(v=>v+1); setHearts(h=>{const n=h-1;if(n<=0){setWait(RETRY_WAIT_SECONDS);setStep(0);return 0}return n}); };
   const finish = (raw=0, miss=mistakes) => onDone(miss,raw);
@@ -69,10 +70,13 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
           playsInline
           preload="auto"
           aria-label={`Lesson ${lessonNumber} story video`}
+          onLoadedData={()=>setVideoError('')}
+          onError={()=>setVideoError('This video is not available offline on this device yet. Connect to the internet and reopen the app to finish downloading the Story videos.')}
         >
           <source src={`${import.meta.env.BASE_URL}${storyVideo}`} type="video/mp4" />
           Your browser does not support HTML video. Please use a modern browser to watch this story.
         </video>
+        {videoError && <p className="warn" role="alert">{videoError}</p>}
       </div>
       <div className="client-story-video-complete">
         <p>Human nimo matan-aw ang video, i-tap ang button sa ubos aron makompleto ang Story activity.</p>
