@@ -17,6 +17,33 @@ const api=async(url,o={},t)=>{
   return j;
 };
 const sh=a=>[...a].sort(()=>Math.random()-.5);
+const OFFLINE_ACCOUNTS_KEY="dm26offlineAccounts";
+const readOfflineAccounts=()=>{try{return JSON.parse(localStorage.getItem(OFFLINE_ACCOUNTS_KEY)||"{}")||{}}catch{return{}}};
+const passwordDigest=async(password,salt)=>{
+  if(!globalThis.crypto?.subtle)throw new Error("Offline login needs a secure HTTPS app connection. Open the app online once to prepare it.");
+  const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:150000,hash:"SHA-256"},material,256);
+  return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("");
+};
+const saveOfflineAccount=async(user,password)=>{
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const digest=await passwordDigest(password,salt);
+  const accounts=readOfflineAccounts();
+  accounts[String(user.username||"").toLowerCase()]={
+    salt:Array.from(salt,b=>b.toString(16).padStart(2,"0")).join(""),
+    digest,user
+  };
+  localStorage.setItem(OFFLINE_ACCOUNTS_KEY,JSON.stringify(accounts));
+};
+const verifyOfflineAccount=async(username,password)=>{
+  const record=readOfflineAccounts()[String(username||"").trim().toLowerCase()];
+  if(!record)return null;
+  const salt=new Uint8Array((record.salt.match(/.{2}/g)||[]).map(x=>parseInt(x,16)));
+  const digest=await passwordDigest(password,salt);
+  if(digest!==record.digest)return null;
+  try{const latest=JSON.parse(localStorage.getItem("dm26u")||"null");if(latest&&String(latest.username).toLowerCase()===String(record.user.username).toLowerCase())return {...record.user,...latest}}catch{}
+  return record.user;
+};
 
 function Plant({n}){
   const h=10+n*7,k=Math.min(n,8);
@@ -204,8 +231,18 @@ function Inst(){
 
 function AssignedQuizzes({tk}){
   const [items,setItems]=useState([]),[chosen,setChosen]=useState({}),[feedback,setFeedback]=useState({}),[err,setErr]=useState("");
-  useEffect(()=>{api("/api/student/quizzes",{},tk).then(r=>setItems(r.quizzes||[])).catch(e=>setErr(e.message))},[tk]);
-  const submit=async q=>{if(chosen[q.id]===undefined)return;try{const r=await api(`/api/student/quizzes/${q.id}/answer`,{method:"POST",body:{choice:Number(chosen[q.id])}},tk);setFeedback(v=>({...v,[q.id]:r.correct?"Correct! Great work.":"Not quite. Review the lesson and try again."}))}catch(e){setErr(e.message)}};
+  useEffect(()=>{
+    let live=true;
+    try{setItems(JSON.parse(localStorage.getItem("dm26_assigned_quizzes")||"[]"))}catch{}
+    api("/api/student/quizzes",{},tk).then(r=>{if(!live)return;const rows=r.quizzes||[];setItems(rows);try{localStorage.setItem("dm26_assigned_quizzes",JSON.stringify(rows))}catch{}}).catch(e=>{if(live&&e.status!==0)setErr(e.message) });
+    return()=>{live=false};
+  },[tk]);
+  const submit=async q=>{if(chosen[q.id]===undefined)return;try{
+    let correct;
+    if(!navigator.onLine&&Number.isInteger(Number(q.answer)))correct=Number(chosen[q.id])===Number(q.answer);
+    else {const r=await api(`/api/student/quizzes/${q.id}/answer`,{method:"POST",body:{choice:Number(chosen[q.id])}},tk);correct=r.correct}
+    setFeedback(v=>({...v,[q.id]:correct?"Correct! Great work.":"Not quite. Review the lesson and try again."}));
+  }catch(e){setErr(e.message)}};
   if(!items.length&&!err)return null;
   return <section className="assigned-quizzes"><h2>✏️ Personalized quizzes</h2><p className="m">Questions assigned to you by your teacher.</p>{err&&<p className="warn">{err}</p>}{items.map(q=><article className="card" key={q.id}><p className="client-kicker">{q.title}</p><h3>{q.question}</h3><div className="client-choices">{q.options.map((o,i)=><label className="client-choice" key={i}><input type="radio" name={`assigned-${q.id}`} checked={Number(chosen[q.id])===i} onChange={()=>setChosen(v=>({...v,[q.id]:i}))}/>{o}</label>)}</div><button className="pri" onClick={()=>submit(q)} disabled={chosen[q.id]===undefined}>Check answer</button>{feedback[q.id]&&<p role="status" className={feedback[q.id].startsWith("Correct")?"good2":"warn"}>{feedback[q.id]}</p>}</article>)}</section>;
 }
@@ -214,8 +251,8 @@ function Admin({tk,me,back}){
   const blank={name:"",username:"",password:""};
   const [list,setList]=useState([]),[err,setErr]=useState(""),[f,setF]=useState(blank),[q,setQ]=useState("");
   const [quizzes,setQuizzes]=useState([]),[quizError,setQuizError]=useState(""),[quizForm,setQuizForm]=useState({student_id:"",title:"",question:"",options:["","","",""],answer:"0"});
-  const load=()=>api("/api/admin/users",{},tk).then(r=>setList(r.users)).catch(e=>setErr(e.message));
-  const loadQuizzes=()=>api("/api/teacher/quizzes",{},tk).then(r=>setQuizzes(r.quizzes||[])).catch(e=>setQuizError(e.message));
+  const load=()=>api("/api/admin/users",{},tk).then(r=>{setList(r.users);try{localStorage.setItem("dm26_admin_users",JSON.stringify(r.users))}catch{}}).catch(e=>{try{const c=JSON.parse(localStorage.getItem("dm26_admin_users")||"[]");setList(c);if(!c.length)setErr("No saved student records are available offline. Connect once to load them.")}catch{setErr(e.message)}});
+  const loadQuizzes=()=>api("/api/teacher/quizzes",{},tk).then(r=>{const rows=r.quizzes||[];setQuizzes(rows);try{localStorage.setItem("dm26_teacher_quizzes",JSON.stringify(rows))}catch{}}).catch(()=>{try{setQuizzes(JSON.parse(localStorage.getItem("dm26_teacher_quizzes")||"[]"))}catch{setQuizzes([])}});
   useEffect(()=>{load();loadQuizzes();const t=setInterval(()=>{load();loadQuizzes()},30000);return()=>clearInterval(t)},[]);
   const act=async fn=>{setErr("");try{await fn();await load()}catch(e){setErr(e.message)}};
   const set=k=>e=>setF({...f,[k]:e.target.value});
@@ -277,9 +314,20 @@ function Login({onAuth}){
   useEffect(()=>{fetch("/api/config").then(r=>r.json()).then(c=>setSignup(c.signup!==false)).catch(()=>{})},[]);
   const set=k=>e=>setF({...f,[k]:e.target.value});
   const submit=async e=>{e.preventDefault();setBusy(true);setErr("");
-    try{const r=await api(reg?"/api/register":"/api/login",{method:"POST",body:f});
-      if(reg){setReg(false);setF({name:"",username:"",password:""});setShow(false);setOkMsg("Account created! Please log in with your username and password.")}
-      else onAuth(r)}catch(x){setErr(x.message)}setBusy(false)};
+    try{
+      const r=await api(reg?"/api/register":"/api/login",{method:"POST",body:f});
+      try{await saveOfflineAccount(r.user,f.password)}catch(cacheError){console.warn("Could not prepare offline login:",cacheError)}
+      if(reg){setReg(false);setF({name:"",username:"",password:""});setShow(false);setOkMsg("Account created! Please log in with your username and password. This device is now prepared for offline login.")}
+      else onAuth(r);
+    }catch(x){
+      if(!reg&&x.status===0){
+        try{const offlineUser=await verifyOfflineAccount(f.username,f.password);
+          if(offlineUser){onAuth({token:null,user:offlineUser});setOkMsg("Logged in using this device's saved offline account.")}
+          else setErr("No matching offline account is saved on this device. Connect to the internet and log in once first.");
+        }catch(localError){setErr(localError.message)}
+      }else setErr(x.message)
+    }
+    setBusy(false)};
   return <main id="app"><div className="login">
     <img className="logo" src={B+"logo.jpg"} alt="DhaLiGent Mind: Think, Understand, Achieve"/>
     <form className="card" onSubmit={submit}>
@@ -313,12 +361,12 @@ export default function App(){
   const [homeTab,setHomeTab]=useState("home");
   const [splashDone,setSplashDone]=useState(false);
   useEffect(()=>{const timer=setTimeout(()=>setSplashDone(true),3000);return()=>clearTimeout(timer)},[]);
-  const out=()=>{try{localStorage.removeItem("dm26t");localStorage.removeItem("dm26u");localStorage.removeItem("dm26p")}catch(e){}setTk(null);setUser(null);setDone(0);setStars(S10());setAtts({});setRes(null);setPh(-1);setAdm(false)};
-  const enter=r=>{try{localStorage.setItem("dm26t",r.token);localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}setTk(r.token);setUser(r.user);setDone(Math.min(10,Number(r.user.done)||0));setStars(S10(r.user.stars));setAtts(loadA(r.user.id));setRes(null);setPh(-1);setHomeTab("home");setReady(true)};
+  const out=()=>{try{localStorage.removeItem("dm26t")}catch(e){}setTk(null);setUser(null);setDone(0);setStars(S10());setAtts({});setRes(null);setPh(-1);setAdm(false)};
+  const enter=r=>{try{if(r.token)localStorage.setItem("dm26t",r.token);else localStorage.removeItem("dm26t");localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}setTk(r.token||null);setUser(r.user);setDone(Math.min(10,Math.max(Number(r.user.done)||0,pend().done)));setStars(mx(r.user.stars,pend().stars));setAtts(loadA(r.user.id));setRes(null);setPh(-1);setHomeTab("home");setReady(true)};
   useEffect(()=>{if(!tk)return;
-    api("/api/me",{},tk).then(r=>{setUser(r.user);setDone(Math.min(10,Math.max(Number(r.user.done)||0,pend().done)));setStars(mx(r.user.stars,pend().stars));try{localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}}).catch(e=>{if(e.status===401)out()}).finally(()=>setReady(true))},[]);
+    api("/api/me",{},tk).then(r=>{setUser(r.user);setDone(Math.min(10,Math.max(Number(r.user.done)||0,pend().done)));setStars(mx(r.user.stars,pend().stars));try{localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}}).catch(e=>{if(e.status===401){try{localStorage.removeItem("dm26t")}catch{}setTk(null);setUser(null)}}).finally(()=>setReady(true))},[]);
   const sync=()=>{const p=pend();if((p.done||p.stars.some(Boolean))&&tk)api("/api/progress",{method:"PUT",body:{done:p.done,stars:p.stars}},tk).then(()=>{try{localStorage.removeItem("dm26p")}catch(e){}}).catch(()=>{})};
-  useEffect(()=>{if(!user)return;sync();addEventListener("online",sync);return()=>removeEventListener("online",sync)},[!!user]);
+  useEffect(()=>{if(!user)return;sync();addEventListener("online",sync);return()=>removeEventListener("online",sync)},[user?.id,tk]);
   useEffect(()=>{if(user)try{localStorage.setItem("dm26u",JSON.stringify({...user,done,stars}))}catch(e){}},[done,stars]);
   const att=atts[cur]||fresh();
   const setAtt=(s,v)=>setAtts(o=>{const n={...o,[s]:v};try{localStorage.setItem(AK(user.id),JSON.stringify(n))}catch(e){}return n});

@@ -3,23 +3,15 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  server: {
-    proxy: { '/api': 'http://localhost:3000' }
-  },
+  server: { proxy: { '/api': 'http://localhost:3000' } },
   plugins: [
     react(),
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',
+      injectRegister: null,
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
-      injectManifest: {
-        // Story videos are downloaded into their own cache by src/sw.js.
-        // Do not precache them a second time (avoids duplicating ~70 MB).
-        globPatterns: ['**/*.{js,css,html,png,jpg,jpeg,svg,ico,woff2,webp}'],
-        maximumFileSizeToCacheInBytes: 20 * 1024 * 1024
-      },
       manifest: {
         name: 'DhaLiGent Mind 2026',
         short_name: 'DhaLiGent',
@@ -34,6 +26,10 @@ export default defineConfig({
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }
         ]
+      },
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
+        globIgnores: ['**/videos/**']
       }
     })
   ]

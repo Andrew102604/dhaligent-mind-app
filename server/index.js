@@ -100,8 +100,8 @@ app.post("/api/teacher/quizzes",A,async(req,res)=>{
   res.json({ok:true,id:Number(r.lastInsertRowid)});
 });
 app.get("/api/student/quizzes",auth,async(req,res)=>{
-  const r=await db.execute({sql:"SELECT id,title,question,options,created_at FROM teacher_quizzes WHERE student_id=? ORDER BY created_at DESC,id DESC",args:[req.user.id]});
-  res.json({quizzes:r.rows.map(q=>({...q,id:Number(q.id),options:JSON.parse(q.options||"[]")}))});
+  const r=await db.execute({sql:"SELECT id,title,question,options,answer,created_at FROM teacher_quizzes WHERE student_id=? ORDER BY created_at DESC,id DESC",args:[req.user.id]});
+  res.json({quizzes:r.rows.map(q=>({...q,id:Number(q.id),options:JSON.parse(q.options||"[]"),answer:Number(q.answer)}))});
 });
 app.post("/api/student/quizzes/:id/answer",auth,async(req,res)=>{
   const id=Number(req.params.id),choice=Number(req.body?.choice);

@@ -150,9 +150,9 @@ input:focus{outline:3px solid var(--gold);border-color:#fff}
 
 /* ===== App-features update: Poppins, Deep Blue + Sky Blue + Yellow + Off White ===== */
 :root{--sky:#5ec8ff;--sky-l:#a8dcff;--off:#f6f4ec}
-body,button,input,select,textarea{font-family:"Poppins","Montserrat",system-ui,sans-serif}
+body,button,input,select,textarea{font-family:"Nunito",system-ui,sans-serif}
 body{font-size:16px;color:var(--off)}
-h1,h2,h3,.q,.n{font-family:"Poppins","Montserrat",system-ui,sans-serif;font-weight:700}
+h1,h2,h3,.q,.n{font-family:"Nunito",system-ui,sans-serif;font-weight:700}
 h1,h2,.big,.storyt{color:var(--off)}
 label{color:var(--sky-l);font-weight:600}
 .m{color:#bfe3ff}
