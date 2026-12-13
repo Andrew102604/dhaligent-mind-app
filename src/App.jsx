@@ -315,7 +315,7 @@ export default function App(){
   // Splash lasts 5 seconds and plays the loading theme. Browsers may block autoplay until the first tap/key press,
   // so if that happens we show a hint and start the music on the first interaction.
   useEffect(()=>{
-    const a=new Audio(B+"audio/loading-theme.mp3"),evs=["pointerdown","keydown","touchstart"];a.volume=.85;a.preload="auto";
+    const a=new Audio(B+"audio/loading-theme.mp3"),evs=["pointerdown","pointerup","mousedown","click","touchend","keydown"];a.volume=.85;a.preload="auto";
     let fadeT;
     const unlock=()=>{a.play().then(()=>{setMusicBlocked(false);evs.forEach(e=>window.removeEventListener(e,unlock))}).catch(()=>{})};
     const p=a.play();
@@ -351,7 +351,7 @@ export default function App(){
     if(ok)pass(st);else setAtt(cur,fresh());
   };
     if(!splashDone)return <main id="app" className="splash-screen">
-      <div className="splash-content"><img src={B+"logo.jpg"} alt="DhaLiGent Mind logo"/><p>Think. Understand. Achieve.</p><span className="splash-loader" aria-label="Loading"/>{musicBlocked&&<small className="splash-hint">🔊 Tap anywhere to play the music</small>}</div>
+      <div className="splash-content"><img src={B+"logo.jpg"} alt="DhaLiGent Mind logo"/><p>Think. Understand. Achieve.</p><span className="splash-loader" aria-label="Loading"/>{musicBlocked&&<small className="splash-hint">🔊 Tap anywhere for the music</small>}</div>
     </main>;
     if(!ready)return <main id="app" className="loading-screen"><p className="m">Loading...</p></main>;
     if(!user)return <Login onAuth={enter}/>;
