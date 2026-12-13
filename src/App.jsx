@@ -311,8 +311,19 @@ export default function App(){
   const [atts,setAtts]=useState(()=>cached?loadA(cached.id):{}),[res,setRes]=useState(null);
  const [cur,setCur]=useState(0),[ph,setPh]=useState(-1),[run,setRun]=useState(0),[adm,setAdm]=useState(false);
   const [homeTab,setHomeTab]=useState("home");
-  const [splashDone,setSplashDone]=useState(false);
-  useEffect(()=>{const timer=setTimeout(()=>setSplashDone(true),3000);return()=>clearTimeout(timer)},[]);
+  const [splashDone,setSplashDone]=useState(false),[musicBlocked,setMusicBlocked]=useState(false);
+  // Splash lasts 5 seconds and plays the loading theme. Browsers may block autoplay until the first tap/key press,
+  // so if that happens we show a hint and start the music on the first interaction.
+  useEffect(()=>{
+    const a=new Audio(B+"audio/loading-theme.mp3"),evs=["pointerdown","keydown","touchstart"];a.volume=.85;a.preload="auto";
+    let fadeT;
+    const unlock=()=>{a.play().then(()=>{setMusicBlocked(false);evs.forEach(e=>window.removeEventListener(e,unlock))}).catch(()=>{})};
+    const p=a.play();
+    if(p&&p.catch)p.catch(err=>{if(err&&err.name==="NotAllowedError"){setMusicBlocked(true);evs.forEach(e=>window.addEventListener(e,unlock))}});
+    const fadeStart=setTimeout(()=>{fadeT=setInterval(()=>{a.volume=Math.max(0,a.volume-.12);if(a.volume<=0){clearInterval(fadeT);a.pause()}},50)},4500);
+    const timer=setTimeout(()=>{setSplashDone(true);setMusicBlocked(false)},5000);
+    return()=>{clearTimeout(fadeStart);clearTimeout(timer);clearInterval(fadeT);evs.forEach(e=>window.removeEventListener(e,unlock));a.pause()};
+  },[]);
   const out=()=>{try{localStorage.removeItem("dm26t");localStorage.removeItem("dm26u");localStorage.removeItem("dm26p")}catch(e){}setTk(null);setUser(null);setDone(0);setStars(S10());setAtts({});setRes(null);setPh(-1);setAdm(false)};
   const enter=r=>{try{localStorage.setItem("dm26t",r.token);localStorage.setItem("dm26u",JSON.stringify(r.user))}catch(e){}setTk(r.token);setUser(r.user);setDone(Math.min(10,Number(r.user.done)||0));setStars(S10(r.user.stars));setAtts(loadA(r.user.id));setRes(null);setPh(-1);setHomeTab("home");setReady(true)};
   useEffect(()=>{if(!tk)return;
@@ -340,7 +351,7 @@ export default function App(){
     if(ok)pass(st);else setAtt(cur,fresh());
   };
     if(!splashDone)return <main id="app" className="splash-screen">
-      <div className="splash-content"><img src={B+"logo.jpg"} alt="DhaLiGent Mind logo"/><p>Think. Understand. Achieve.</p><span className="splash-loader" aria-label="Loading"/></div>
+      <div className="splash-content"><img src={B+"logo.jpg"} alt="DhaLiGent Mind logo"/><p>Think. Understand. Achieve.</p><span className="splash-loader" aria-label="Loading"/>{musicBlocked&&<small className="splash-hint">🔊 Tap anywhere to play the music</small>}</div>
     </main>;
     if(!ready)return <main id="app" className="loading-screen"><p className="m">Loading...</p></main>;
     if(!user)return <Login onAuth={enter}/>;
