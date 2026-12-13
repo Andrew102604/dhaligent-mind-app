@@ -991,5 +991,3 @@ input,select,textarea,.teacher-quiz-form textarea,.teacher-quiz-form select,.tea
 /* Center the splash + loading screens (#app is a column flex container, so it needs an ID-level override) */
 #app.splash-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh}
 #app.loading-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;text-align:center}
-.splash-hint{color:#ffffffcc;font-weight:700;font-size:.85rem;animation:splashhint 1.4s ease-in-out infinite alternate}
-@keyframes splashhint{from{opacity:.55}to{opacity:1}}
