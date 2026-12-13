@@ -12,6 +12,7 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
   const [quizAnswers,setQuizAnswers] = useState({});
   const [quizIndex,setQuizIndex] = useState(0);
   const [checked,setChecked] = useState(false);
+  const [videoError,setVideoError] = useState(false);
   const quiz = lesson.quiz || [];
   // The Story activity is a video for every lesson (no read-aloud / mic).
   const storyVideo = {
@@ -26,6 +27,7 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
     9: 'videos/story-lesson-9.mp4',
     10: 'videos/story-lesson-10.mp4'
   }[lessonNumber] || '';
+  const storyVideoUrl = storyVideo ? `${import.meta.env.BASE_URL}${storyVideo.replace(/^\//, '')}` : '';
   const phaseData = [lesson.game, storyVideo ? [storyVideo] : lesson.storyEnglish, lesson.discussion, lesson.simulation, lesson.quiz][phase] || [];
   const phaseMeta = [
     ['🎮', 'Game', 'Worth 10 points'],
@@ -35,7 +37,7 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
     ['📝', 'Quiz', 'Worth 15 points']
   ][phase] || ['📚', 'Activity', ''];
   const titleLine = lessonNumber === 1 ? (STORY_CONTENT[0]?.tb || lesson.title) : (lesson.storyTitle || lesson.title);
-  useEffect(()=>{setStep(0);setMistakes(0);setHearts(HEART_COUNT);setWait(0);setQuizAnswers({});setQuizIndex(0);setChecked(false)},[lessonNumber,phase]);
+  useEffect(()=>{setStep(0);setMistakes(0);setHearts(HEART_COUNT);setWait(0);setQuizAnswers({});setQuizIndex(0);setChecked(false);setVideoError(false)},[lessonNumber,phase]);
   useEffect(()=>{if(!wait)return;const id=setTimeout(()=>setWait(s=>{if(s<=1){setHearts(HEART_COUNT);setStep(0);return 0}return s-1}),1000);return()=>clearTimeout(id)},[wait]);
   const wrongMove = () => { if(wait>0)return; setMistakes(v=>v+1); setHearts(h=>{const n=h-1;if(n<=0){setWait(RETRY_WAIT_SECONDS);setStep(0);return 0}return n}); };
   const finish = (raw=0, miss=mistakes) => onDone(miss,raw);
@@ -64,15 +66,19 @@ export default function ClientLesson({ lesson, lessonNumber, phase, onDone }) {
           <p>Play the video below. You can pause, replay, or watch it in full screen.</p>
         </div>
         <video
+          key={storyVideoUrl}
           className="client-story-video"
           controls
           playsInline
-          preload="metadata"
+          preload="auto"
+          src={storyVideoUrl}
           aria-label={`Lesson ${lessonNumber} story video`}
+          onError={() => setVideoError(true)}
+          onLoadedData={() => setVideoError(false)}
         >
-          <source src={`${import.meta.env.BASE_URL}${storyVideo}`} type="video/mp4" />
           Your browser does not support HTML video. Please use a modern browser to watch this story.
         </video>
+        {videoError && <p role="alert" className="client-muted">Dili ma-load ang video. Kung bag-o pa gi-install ang app, ablihi kini nga naay internet ug hulata nga mahuman ang pag-download sa 10 ka Story videos, dayon sulayi pag-usab.</p>}
       </div>
       <div className="client-story-video-complete">
         <p>Human nimo matan-aw ang video, i-tap ang button sa ubos aron makompleto ang Story activity.</p>

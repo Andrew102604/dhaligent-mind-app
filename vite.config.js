@@ -9,38 +9,15 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.js',
       registerType: 'autoUpdate',
-      workbox: {
-        navigateFallbackDenylist: [/^\/api/],
-        // Include the lesson MP4 files in the install-time precache.
-        // The 10 videos are about 70 MB total; each file is below 20 MB.
-        // This makes every Story video available after the first successful
-        // app installation/update, even when the device is offline.
-        globPatterns: [
-          '**/*.{js,css,html,png,jpg,jpeg,svg,ico,woff2,webp,mp4}'
-        ],
+      injectRegister: 'auto',
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,png,jpg,jpeg,svg,ico,woff2,webp}'],
         maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
-        cleanupOutdatedCaches: true,
-        runtimeCaching: [
-          {
-            urlPattern: /\/discussion\/slides\/.*\.webp$/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'dm-discussion-slides',
-              expiration: { maxEntries: 120, maxAgeSeconds: 2592000 },
-              cacheableResponse: { statuses: [0, 200] }
-            }
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'dm-fonts',
-              expiration: { maxEntries: 20, maxAgeSeconds: 31536000 },
-              cacheableResponse: { statuses: [0, 200] }
-            }
-          }
-        ]
+        cleanupOutdatedCaches: true
       },
       manifest: {
         name: 'DhaLiGent Mind 2026',
