@@ -1,86 +1,31 @@
 import { clientsClaim } from 'workbox-core';
-import {
-  precacheAndRoute,
-  cleanupOutdatedCaches,
-  createHandlerBoundToURL
-} from 'workbox-precaching';
+import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
-import { CacheFirst } from 'workbox-strategies';
-import { RangeRequestsPlugin } from 'workbox-range-requests';
+import { createPartialResponse } from 'workbox-range-requests';
 
 self.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.delete('dm-story-videos-v1'));
-});
 
-const VIDEO_CACHE = 'dm-story-videos-v2';
-const STORY_VIDEOS = Array.from({ length: 10 }, (_, index) =>
-  new URL(`videos/story-lesson-${index + 1}.mp4`, self.registration.scope).href
-);
+// Story videos are saved into this cache by the page (see src/offline.js), NOT during install,
+// so a slow connection can never make the service-worker install fail.
+const VIDEO_CACHE = 'dm-story-videos-v1';
 
-// Serve full cached MP4 files and synthesize HTTP 206 responses for seeking.
+// Register before the precache route. Serves a saved video (with byte ranges, which phones need
+// for the seek bar) and falls back to the network when it has not been downloaded yet.
 registerRoute(
   ({ request, url }) =>
-    request.method === 'GET' &&
-    url.pathname.endsWith('.mp4') &&
-    url.pathname.includes('/videos/'),
-  new CacheFirst({
-    cacheName: VIDEO_CACHE,
-    plugins: [new RangeRequestsPlugin()]
-  })
+    request.method === 'GET' && url.origin === self.location.origin && /\/videos\/story-lesson-\d+\.mp4$/.test(url.pathname),
+  async ({ request, url }) => {
+    try {
+      const cache = await caches.open(VIDEO_CACHE);
+      const cached = await cache.match(url.href); // match by URL so the Range header is ignored
+      if (cached) return request.headers.has('range') ? await createPartialResponse(request, cached) : cached;
+    } catch (e) { /* fall through to the network */ }
+    return fetch(request);
+  }
 );
 
-// App shell, scripts, styles, images and fonts are precached by VitePWA.
+// App shell (JS, CSS, fonts, images, slides). Small compared with the videos.
 precacheAndRoute(self.__WB_MANIFEST || []);
-const appShell = createHandlerBoundToURL('/index.html');
-registerRoute(new NavigationRoute(appShell, { denylist: [/^\/api(?:\/|$)/] }));
-
-async function cacheStoryVideos(sendProgress) {
-  const cache = await caches.open(VIDEO_CACHE);
-  let cached = 0;
-  const failed = [];
-
-  // Download sequentially to avoid overwhelming mobile devices/network buffers.
-  for (const url of STORY_VIDEOS) {
-    try {
-      const existing = await cache.match(url);
-      if (existing) {
-        cached += 1;
-      } else {
-        const response = await fetch(url, { cache: 'reload', credentials: 'same-origin' });
-        if (!response.ok || response.status !== 200) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-        const type = response.headers.get('content-type') || '';
-        if (!type.includes('video') && !type.includes('octet-stream')) {
-          throw new Error(`Unexpected content type: ${type || 'unknown'}`);
-        }
-        await cache.put(url, response.clone());
-        cached += 1;
-      }
-    } catch (error) {
-      failed.push({ url, error: String(error?.message || error) });
-    }
-    sendProgress({ type: 'DM_VIDEO_CACHE_PROGRESS', cached, total: STORY_VIDEOS.length, failed: failed.length });
-  }
-
-  return { type: 'DM_VIDEO_CACHE_RESULT', cached, total: STORY_VIDEOS.length, failed };
-}
-
-// The page starts this after the service worker is active and whenever the
-// device comes online. Do not make SW installation fail because a large video
-// download is interrupted; failures remain visible and are retried next time.
-self.addEventListener('message', event => {
-  if (event.data?.type !== 'DM_CACHE_STORY_VIDEOS') return;
-  const port = event.ports?.[0];
-  event.waitUntil((async () => {
-    const result = await cacheStoryVideos(data => {
-      if (port) port.postMessage(data);
-      else event.source?.postMessage(data);
-    });
-    if (port) port.postMessage(result);
-    else event.source?.postMessage(result);
-  })());
-});
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api(?:\/|$)/] }));
